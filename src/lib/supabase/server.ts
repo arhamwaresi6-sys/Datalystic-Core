@@ -1,0 +1,25 @@
+import 'server-only'
+import { createServerClient, type SetAllCookies } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+import { env } from '@/lib/env'
+
+/**
+ * Supabase client bound to the signed-in user's session cookies.
+ * Every query runs as that user, so Row Level Security always applies.
+ * The service-role key is deliberately never used in this app.
+ */
+export async function createClient() {
+  const cookieStore = await cookies()
+  return createServerClient(env.supabaseUrl, env.supabaseAnonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: ((toSet) => {
+        try {
+          toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
+        } catch {
+          // Called from a Server Component: cookies are refreshed by middleware instead.
+        }
+      }) satisfies SetAllCookies,
+    },
+  })
+}
